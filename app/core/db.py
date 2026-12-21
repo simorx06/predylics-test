@@ -1,0 +1,48 @@
+"""SQLAlchemy engine and session factory.
+
+Phase 1 uses SQLite everywhere (local and Cloud Run /tmp). Phase 2 switches to
+Postgres by changing DATABASE_URL only.
+"""
+
+from __future__ import annotations
+
+from sqlalchemy import create_engine
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from app.config import get_settings
+
+
+class Base(DeclarativeBase):
+    """Declarative base for all ORM models."""
+
+
+_engine: Engine | None = None
+_sessionmaker: sessionmaker[Session] | None = None
+
+
+def get_engine() -> Engine:
+    """Return the process-wide engine, creating it on first use."""
+    global _engine
+    if _engine is None:
+        url = get_settings().database_url
+        connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+        _engine = create_engine(url, connect_args=connect_args, future=True)
+    return _engine
+
+
+def get_sessionmaker() -> sessionmaker[Session]:
+    """Return the process-wide session factory, creating it on first use."""
+    global _sessionmaker
+    if _sessionmaker is None:
+        _sessionmaker = sessionmaker(bind=get_engine(), expire_on_commit=False)
+    return _sessionmaker
+
+
+def reset_engine() -> None:
+    """Dispose and forget the engine + session factory (used by tests)."""
+    global _engine, _sessionmaker
+    if _engine is not None:
+        _engine.dispose()
+    _engine = None
+    _sessionmaker = None

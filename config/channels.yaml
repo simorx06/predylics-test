@@ -1,0 +1,5 @@
+# Maps a WhatsApp business phone_number_id to the flow it runs.
+# Switch "flow" to "doctor" for the Exercise 2 demo. No code change needed.
+channels:
+  - phone_number_id: "1529869786878140"
+    flow: piolet
