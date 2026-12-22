@@ -14,7 +14,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # renseigner les valeurs
 uvicorn app.main:app --reload --port 8080
-curl http://localhost:8080/healthz   # -> {"status":"ok"}
+curl http://localhost:8080/health   # -> {"status":"ok"}
 ```
 
 ## Configuration

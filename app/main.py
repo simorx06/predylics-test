@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, Request, Response, status
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 
 from app.config import get_flow_for_phone_number_id, get_settings
 from app.core.db import Base, get_engine, get_sessionmaker
@@ -33,6 +33,67 @@ HANDLERS = {
     "piolet": piolet_handler.handle_message,
     "doctor": doctor_handler.handle_message,
 }
+
+# Public privacy policy page. User-facing content, so it is written in French
+# first, then English. Plain HTML string, no template engine.
+PRIVACY_HTML = """<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Politique de confidentialité — Predylics WA</title>
+</head>
+<body>
+  <h1>Politique de confidentialité — Predylics WA</h1>
+  <p>
+    <strong>Predylics WA</strong> est une démonstration technique (assistant
+    WhatsApp réalisé pour un test technique de recrutement). Ce n'est pas un
+    service commercial.
+  </p>
+  <h2>Données traitées</h2>
+  <ul>
+    <li>Le numéro de téléphone de l'expéditeur.</li>
+    <li>Le contenu des messages.</li>
+    <li>Les notes vocales et les fichiers PDF envoyés au numéro de démo.</li>
+  </ul>
+  <h2>Finalité</h2>
+  <p>
+    Ces données servent uniquement à faire fonctionner la démo (simulation de
+    devis et de relais d'ordonnance). Aucune vente ni partage avec des tiers,
+    en dehors des prestataires nécessaires au fonctionnement du service
+    (Meta WhatsApp, Google Cloud, OpenAI).
+  </p>
+  <h2>Conservation</h2>
+  <p>Les données sont supprimées à la fin du processus de recrutement.</p>
+  <h2>Contact</h2>
+  <p>Pour toute question : <a href="mailto:belkhalfi.mo@gmail.com">belkhalfi.mo@gmail.com</a>.</p>
+
+  <hr>
+
+  <h1>Privacy Policy — Predylics WA</h1>
+  <p>
+    <strong>Predylics WA</strong> is a technical demo (a WhatsApp assistant
+    built for a recruitment technical test). It is not a commercial service.
+  </p>
+  <h2>Data processed</h2>
+  <ul>
+    <li>The sender's phone number.</li>
+    <li>The content of messages.</li>
+    <li>Voice notes and PDF files sent to the demo number.</li>
+  </ul>
+  <h2>Purpose</h2>
+  <p>
+    This data is used only to run the demo (quote and prescription relay
+    simulation). No sale or sharing with third parties, except the processors
+    needed to run it (Meta WhatsApp, Google Cloud, OpenAI).
+  </p>
+  <h2>Retention</h2>
+  <p>Data is deleted at the end of the recruitment process.</p>
+  <h2>Contact</h2>
+  <p>For any question: <a href="mailto:belkhalfi.mo@gmail.com">belkhalfi.mo@gmail.com</a>.</p>
+</body>
+</html>
+"""
 
 
 @asynccontextmanager
@@ -84,10 +145,16 @@ def process_payload(payload: dict[str, Any]) -> None:
             logger.exception("failed to process message %s", message.message_id)
 
 
-@app.get("/healthz")
-def healthz() -> dict[str, str]:
+@app.get("/health")
+def health() -> dict[str, str]:
     """Liveness probe used by Cloud Run and the CI smoke test."""
     return {"status": "ok"}
+
+
+@app.get("/privacy", response_class=HTMLResponse)
+def privacy() -> str:
+    """Public privacy policy page (French, user-facing)."""
+    return PRIVACY_HTML
 
 
 @app.get("/webhook")

@@ -32,7 +32,14 @@ def test_verify_rejects_bad_token(client: TestClient) -> None:
     assert response.status_code == 403
 
 
-def test_healthz(client: TestClient) -> None:
-    response = client.get("/healthz")
+def test_health(client: TestClient) -> None:
+    response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_privacy_page(client: TestClient) -> None:
+    response = client.get("/privacy")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "Predylics" in response.text
