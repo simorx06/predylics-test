@@ -9,7 +9,7 @@ __pycache__
 .env
 .env.*
 !.env.example
-data
+data/received
 tests
 received
 *.db

@@ -22,6 +22,8 @@ class IncomingMessage:
     type: str
     text: str | None = None
     media_id: str | None = None
+    filename: str | None = None
+    mime_type: str | None = None
 
 
 def parse_incoming(payload: dict[str, Any]) -> list[IncomingMessage]:
@@ -38,9 +40,16 @@ def parse_incoming(payload: dict[str, Any]) -> list[IncomingMessage]:
                 msg_type = str(raw.get("type", ""))
                 text: str | None = None
                 media_id: str | None = None
+                filename: str | None = None
+                mime_type: str | None = None
 
                 if msg_type == "text":
                     text = (raw.get("text", {}) or {}).get("body")
+                elif msg_type == "document":
+                    document = raw.get("document", {}) or {}
+                    media_id = str(document.get("id", "")) or None
+                    filename = document.get("filename")
+                    mime_type = document.get("mime_type")
                 elif msg_type in _MEDIA_TYPES:
                     media_id = str((raw.get(msg_type, {}) or {}).get("id", "")) or None
 
@@ -52,6 +61,8 @@ def parse_incoming(payload: dict[str, Any]) -> list[IncomingMessage]:
                         type=msg_type,
                         text=text,
                         media_id=media_id,
+                        filename=filename,
+                        mime_type=mime_type,
                     )
                 )
 

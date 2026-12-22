@@ -9,6 +9,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
+import shutil
+import tempfile
+
+_RECEIVED_DIR = tempfile.mkdtemp(prefix="predylics-received-")
 
 os.environ.setdefault("DATABASE_URL", "sqlite:///./test_predylics.db")
 os.environ.setdefault("WHATSAPP_APP_SECRET", "test-app-secret")
@@ -16,19 +20,24 @@ os.environ.setdefault("WHATSAPP_VERIFY_TOKEN", "test-verify-token")
 os.environ.setdefault("WHATSAPP_ACCESS_TOKEN", "test-access-token")
 os.environ.setdefault("WHATSAPP_GRAPH_VERSION", "v21.0")
 os.environ.setdefault("CONFIG_DIR", "config")
+os.environ.setdefault("RECEIVED_DIR", _RECEIVED_DIR)
 
 from collections.abc import Callable  # noqa: E402
+from pathlib import Path  # noqa: E402
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.config import get_settings  # noqa: E402
 from app.core.db import Base, get_engine, get_sessionmaker, reset_engine  # noqa: E402
-from app.core.models import ProcessedMessage  # noqa: E402
+from app.core.models import Dispatch, ProcessedMessage, ReceivedResult  # noqa: E402
+from app.doctor.config import reset_doctor_config_cache  # noqa: E402
 from app.main import app  # noqa: E402
 from app.whatsapp.client import WhatsAppClient  # noqa: E402
 
 TEST_SECRET = os.environ["WHATSAPP_APP_SECRET"]
 TEST_VERIFY_TOKEN = os.environ["WHATSAPP_VERIFY_TOKEN"]
+DOCTOR_FILES_DIR = Path("data/doctor")
 
 
 def build_text_payload(
@@ -69,6 +78,50 @@ def build_text_payload(
     }
 
 
+def build_document_payload(
+    media_id: str = "MEDIA-P01",
+    filename: str = "bilan-P01.pdf",
+    mime_type: str = "application/pdf",
+    wa_id: str = "+212600000001",
+    message_id: str = "wamid.DOC1",
+    phone_number_id: str = "1529869786878140",
+) -> dict:
+    """Build a WhatsApp webhook payload carrying a single document message."""
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "WABA_ID",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {
+                                "display_phone_number": "15556329659",
+                                "phone_number_id": phone_number_id,
+                            },
+                            "messages": [
+                                {
+                                    "from": wa_id,
+                                    "id": message_id,
+                                    "timestamp": "1700000000",
+                                    "type": "document",
+                                    "document": {
+                                        "id": media_id,
+                                        "filename": filename,
+                                        "mime_type": mime_type,
+                                    },
+                                }
+                            ],
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+
 def build_signature_header(body: bytes, secret: str = TEST_SECRET) -> dict[str, str]:
     """Build the X-Hub-Signature-256 header for a raw request body."""
     digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
@@ -85,6 +138,7 @@ def _prepare_database():
     Base.metadata.create_all(get_engine())
     yield
     Base.metadata.drop_all(get_engine())
+    shutil.rmtree(_RECEIVED_DIR, ignore_errors=True)
 
 
 @pytest.fixture(autouse=True)
@@ -92,10 +146,19 @@ def _clean_tables():
     yield
     session = get_sessionmaker()()
     try:
+        session.query(Dispatch).delete()
+        session.query(ReceivedResult).delete()
         session.query(ProcessedMessage).delete()
         session.commit()
     finally:
         session.close()
+
+
+@pytest.fixture(autouse=True)
+def _reset_doctor_config():
+    reset_doctor_config_cache()
+    yield
+    reset_doctor_config_cache()
 
 
 @pytest.fixture
@@ -104,8 +167,19 @@ def client() -> TestClient:
 
 
 @pytest.fixture
+def piolet_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Force the piolet flow regardless of the current channels.yaml value."""
+    monkeypatch.setattr("app.main.get_flow_for_phone_number_id", lambda _: "piolet")
+
+
+@pytest.fixture
 def text_payload() -> Callable[..., dict]:
     return build_text_payload
+
+
+@pytest.fixture
+def document_payload() -> Callable[..., dict]:
+    return build_document_payload
 
 
 @pytest.fixture
@@ -124,3 +198,66 @@ def fake_whatsapp(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
 
     monkeypatch.setattr(WhatsAppClient, "send_text", fake_send_text)
     return sent
+
+
+@pytest.fixture
+def fake_whatsapp_media(monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Capture document sends and serve media downloads from a dict."""
+    state: dict = {"sent": [], "downloads": {}, "fail_send": False}
+
+    def fake_download_media(self: WhatsAppClient, media_id: str) -> bytes:
+        return state["downloads"][media_id]
+
+    def fake_send_document(
+        self: WhatsAppClient,
+        phone_number_id: str,
+        to: str,
+        pdf_bytes: bytes,
+        filename: str,
+        caption: str = "",
+    ) -> dict:
+        if state["fail_send"]:
+            raise RuntimeError("131030 recipient not in allowed list")
+        state["sent"].append(
+            {
+                "phone_number_id": phone_number_id,
+                "to": to,
+                "pdf_bytes": pdf_bytes,
+                "filename": filename,
+                "caption": caption,
+            }
+        )
+        return {"messages": [{"id": f"wamid.DOC{len(state['sent'])}"}]}
+
+    monkeypatch.setattr(WhatsAppClient, "download_media", fake_download_media)
+    monkeypatch.setattr(WhatsAppClient, "send_document", fake_send_document)
+    return state
+
+
+@pytest.fixture
+def doctor_pdf_bytes() -> Callable[[str], bytes]:
+    """Read one of the real PDFs from data/doctor."""
+
+    def _read(name: str) -> bytes:
+        return (DOCTOR_FILES_DIR / name).read_bytes()
+
+    return _read
+
+
+@pytest.fixture
+def doctor_config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Copy doctor.yaml and the PDFs to a temp dir and point settings at it."""
+    config_dir = tmp_path / "config"
+    files_dir = tmp_path / "doctor"
+    config_dir.mkdir()
+    files_dir.mkdir()
+    for pdf in DOCTOR_FILES_DIR.glob("*.pdf"):
+        shutil.copy(pdf, files_dir / pdf.name)
+    shutil.copy(Path("config/doctor.yaml"), config_dir / "doctor.yaml")
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "config_dir", str(config_dir))
+    monkeypatch.setattr(settings, "doctor_files_dir", str(files_dir))
+    reset_doctor_config_cache()
+    yield config_dir, files_dir
+    reset_doctor_config_cache()

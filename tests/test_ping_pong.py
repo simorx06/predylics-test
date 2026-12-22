@@ -13,6 +13,7 @@ def test_ping_gets_pong(
     fake_whatsapp: list[dict[str, str]],
     text_payload: Callable[..., dict],
     sig_header: Callable[..., dict[str, str]],
+    piolet_flow: None,
 ) -> None:
     payload = text_payload("ping", message_id="wamid.PING1")
     body = json.dumps(payload).encode("utf-8")
@@ -34,6 +35,7 @@ def test_duplicate_ping_is_handled_once(
     fake_whatsapp: list[dict[str, str]],
     text_payload: Callable[..., dict],
     sig_header: Callable[..., dict[str, str]],
+    piolet_flow: None,
 ) -> None:
     payload = text_payload("ping", message_id="wamid.PING-DUP")
     body = json.dumps(payload).encode("utf-8")
@@ -69,6 +71,7 @@ def test_non_ping_gets_no_reply(
     fake_whatsapp: list[dict[str, str]],
     text_payload: Callable[..., dict],
     sig_header: Callable[..., dict[str, str]],
+    piolet_flow: None,
 ) -> None:
     payload = text_payload("bonjour", message_id="wamid.HELLO")
     body = json.dumps(payload).encode("utf-8")

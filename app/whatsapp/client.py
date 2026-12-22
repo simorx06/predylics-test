@@ -62,10 +62,52 @@ class WhatsAppClient:
         }
         return self._post(phone_number_id, "messages", payload)
 
-    def send_document(self, *args: Any, **kwargs: Any) -> dict:
-        """Send a document message. Implemented in phase 2."""
-        raise NotImplementedError("send_document is implemented in phase 2")
+    def send_document(
+        self,
+        phone_number_id: str,
+        to: str,
+        pdf_bytes: bytes,
+        filename: str,
+        caption: str = "",
+    ) -> dict:
+        """Upload a PDF to the media endpoint, then send it as a document."""
+        upload_url = self._url(phone_number_id, "media")
+        files = {"file": (filename, pdf_bytes, "application/pdf")}
+        data = {"messaging_product": "whatsapp", "type": "application/pdf"}
+        if self._http_client is not None:
+            upload = self._http_client.post(
+                upload_url, data=data, files=files, headers=self._headers()
+            )
+        else:
+            with httpx.Client(timeout=self._timeout) as client:
+                upload = client.post(upload_url, data=data, files=files, headers=self._headers())
+        upload.raise_for_status()
+        media_id = upload.json()["id"]
 
-    def download_media(self, *args: Any, **kwargs: Any) -> bytes:
-        """Download media in two steps. Implemented in phase 5."""
-        raise NotImplementedError("download_media is implemented in phase 5")
+        payload = {
+            "messaging_product": "whatsapp",
+            "recipient_type": "individual",
+            "to": to,
+            "type": "document",
+            "document": {"id": media_id, "filename": filename, "caption": caption},
+        }
+        return self._post(phone_number_id, "messages", payload)
+
+    def download_media(self, media_id: str) -> bytes:
+        """Download media in two steps: resolve the URL, then fetch the bytes."""
+        metadata_url = f"{GRAPH_BASE_URL}/{self._graph_version}/{media_id}"
+        if self._http_client is not None:
+            metadata = self._http_client.get(metadata_url, headers=self._headers())
+        else:
+            with httpx.Client(timeout=self._timeout) as client:
+                metadata = client.get(metadata_url, headers=self._headers())
+        metadata.raise_for_status()
+        media_url = metadata.json()["url"]
+
+        if self._http_client is not None:
+            response = self._http_client.get(media_url, headers=self._headers())
+        else:
+            with httpx.Client(timeout=self._timeout) as client:
+                response = client.get(media_url, headers=self._headers())
+        response.raise_for_status()
+        return response.content

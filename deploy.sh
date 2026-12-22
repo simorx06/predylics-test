@@ -13,5 +13,6 @@ gcloud run deploy predylics \
   --min-instances 1 \
   --max-instances 1 \
   --port 8080 \
-  --set-env-vars DATABASE_URL=sqlite:////tmp/predylics.db,WHATSAPP_GRAPH_VERSION=v21.0,CONFIG_DIR=config,DOCTOR_FILES_DIR=data/doctor,LOG_LEVEL=INFO \
-  --set-secrets WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:latest,WHATSAPP_APP_SECRET=WHATSAPP_APP_SECRET:latest,WHATSAPP_VERIFY_TOKEN=WHATSAPP_VERIFY_TOKEN:latest
+  --add-cloudsql-instances predylics-test-518423:europe-west1:predylics-db \
+  --set-env-vars WHATSAPP_GRAPH_VERSION=v21.0,CONFIG_DIR=config,DOCTOR_FILES_DIR=data/doctor,RECEIVED_DIR=/tmp/received,LOG_LEVEL=INFO \
+  --set-secrets WHATSAPP_ACCESS_TOKEN=WHATSAPP_ACCESS_TOKEN:latest,WHATSAPP_APP_SECRET=WHATSAPP_APP_SECRET:latest,WHATSAPP_VERIFY_TOKEN=WHATSAPP_VERIFY_TOKEN:latest,DATABASE_URL=DATABASE_URL:latest

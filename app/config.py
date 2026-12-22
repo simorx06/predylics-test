@@ -32,6 +32,7 @@ class Settings(BaseSettings):
 
     config_dir: str = "config"
     doctor_files_dir: str = "data/doctor"
+    received_dir: str = "data/received"
 
     log_level: str = "INFO"
 

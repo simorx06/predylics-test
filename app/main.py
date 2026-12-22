@@ -22,6 +22,7 @@ from app.core.db import Base, get_engine, get_sessionmaker
 from app.core.dedupe import mark_processed
 from app.core.logging import configure_logging
 from app.doctor import handler as doctor_handler
+from app.doctor.config import load_doctor_config
 from app.piolet import handler as piolet_handler
 from app.whatsapp.client import WhatsAppClient
 from app.whatsapp.signature import verify_signature
@@ -98,10 +99,11 @@ PRIVACY_HTML = """<!DOCTYPE html>
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Configure logging and ensure the schema exists at startup."""
+    """Configure logging, ensure the schema exists, validate the doctor config."""
     settings = get_settings()
     configure_logging(settings.log_level)
     Base.metadata.create_all(get_engine())
+    load_doctor_config()  # fail fast on an invalid doctor config
     logger.info("service started")
     yield
 

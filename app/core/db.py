@@ -26,8 +26,11 @@ def get_engine() -> Engine:
     global _engine
     if _engine is None:
         url = get_settings().database_url
-        connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-        _engine = create_engine(url, connect_args=connect_args, future=True)
+        if url.startswith("sqlite"):
+            _engine = create_engine(url, connect_args={"check_same_thread": False}, future=True)
+        else:
+            # Cloud SQL drops idle connections; pre-ping keeps the pool healthy.
+            _engine = create_engine(url, future=True, pool_pre_ping=True)
     return _engine
 
 
