@@ -30,9 +30,19 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.config import get_settings  # noqa: E402
 from app.core.db import Base, get_engine, get_sessionmaker, reset_engine  # noqa: E402
-from app.core.models import Dispatch, ProcessedMessage, ReceivedResult  # noqa: E402
+from app.core.models import (  # noqa: E402
+    Dispatch,
+    Message,
+    Order,
+    ProcessedMessage,
+    Product,
+    Quote,
+    ReceivedResult,
+)
 from app.doctor.config import reset_doctor_config_cache  # noqa: E402
 from app.main import app  # noqa: E402
+from app.piolet.catalog import load_catalog, reset_catalog_cache  # noqa: E402
+from app.piolet.seed import seed_products  # noqa: E402
 from app.whatsapp.client import WhatsAppClient  # noqa: E402
 
 TEST_SECRET = os.environ["WHATSAPP_APP_SECRET"]
@@ -146,6 +156,10 @@ def _clean_tables():
     yield
     session = get_sessionmaker()()
     try:
+        session.query(Order).delete()
+        session.query(Quote).delete()
+        session.query(Message).delete()
+        session.query(Product).delete()
         session.query(Dispatch).delete()
         session.query(ReceivedResult).delete()
         session.query(ProcessedMessage).delete()
@@ -159,6 +173,43 @@ def _reset_doctor_config():
     reset_doctor_config_cache()
     yield
     reset_doctor_config_cache()
+
+
+@pytest.fixture(autouse=True)
+def _reset_piolet_catalog():
+    reset_catalog_cache()
+    yield
+    reset_catalog_cache()
+
+
+@pytest.fixture
+def piolet_catalog():
+    """The validated catalogue, freshly loaded."""
+    return load_catalog(force=True)
+
+
+@pytest.fixture
+def piolet_session(piolet_catalog):
+    """A session with the products table seeded from the catalogue."""
+    session = get_sessionmaker()()
+    seed_products(session, piolet_catalog)
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture
+def piolet_config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Copy piolet_catalog.yaml to a temp dir and point settings at it."""
+    config_dir = tmp_path / "config"
+    config_dir.mkdir()
+    shutil.copy(Path("config/piolet_catalog.yaml"), config_dir / "piolet_catalog.yaml")
+    settings = get_settings()
+    monkeypatch.setattr(settings, "config_dir", str(config_dir))
+    reset_catalog_cache()
+    yield config_dir
+    reset_catalog_cache()
 
 
 @pytest.fixture

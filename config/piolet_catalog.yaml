@@ -1,0 +1,41 @@
+# PIOLET catalogue. Editable without a code change or a redeploy.
+# Money is in cents; surface is in m². "stock" is the initial stock, seeded into
+# the products table on first insert; the database is the source of truth for
+# stock afterwards (use `python -m app.piolet.reset_stock` to reset it for a demo).
+#
+# "name" is the exact display name used in the quote templates.
+# "synonyms" are extra keywords used by the token matcher.
+products:
+  - ref: STD
+    name: Plaque standard
+    surface_m2: 3
+    price_cents: 920
+    stock: 40
+    synonyms:
+      - standard
+      - normale
+  - ref: HYD
+    name: Plaque hydrofuge grand format
+    surface_m2: 3
+    price_cents: 1480
+    stock: 12
+    synonyms:
+      - hydrofuge
+      - hydrofuge grand format
+      - verte grand format
+  - ref: MINI
+    name: Plaque hydrofuge compacte
+    surface_m2: 1.5
+    price_cents: 890
+    stock: 20
+    synonyms:
+      - hydrofuge
+      - hydrofuge compacte
+      - compacte
+      - petit format
+
+# Generic words that mean "a board" without naming a product. They only count
+# when no specific product matched, and then all products are offered.
+generic_terms:
+  - plaque
+  - placo

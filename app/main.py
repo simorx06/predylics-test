@@ -24,6 +24,8 @@ from app.core.logging import configure_logging
 from app.doctor import handler as doctor_handler
 from app.doctor.config import load_doctor_config
 from app.piolet import handler as piolet_handler
+from app.piolet.catalog import load_catalog
+from app.piolet.seed import seed_products
 from app.whatsapp.client import WhatsAppClient
 from app.whatsapp.signature import verify_signature
 from app.whatsapp.webhook import IncomingMessage, parse_incoming
@@ -99,11 +101,16 @@ PRIVACY_HTML = """<!DOCTYPE html>
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Configure logging, ensure the schema exists, validate the doctor config."""
+    """Configure logging, ensure the schema exists, seed the catalogue."""
     settings = get_settings()
     configure_logging(settings.log_level)
     Base.metadata.create_all(get_engine())
     load_doctor_config()  # fail fast on an invalid doctor config
+    session = get_sessionmaker()()
+    try:
+        seed_products(session, load_catalog())  # fail fast on an invalid catalogue
+    finally:
+        session.close()
     logger.info("service started")
     yield
 
