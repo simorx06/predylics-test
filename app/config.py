@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     doctor_files_dir: str = "data/doctor"
     received_dir: str = "data/received"
 
+    # Explicit path to the doctor config file. When empty the loader falls back
+    # to config/doctor.local.yaml (if present) and then config/doctor.yaml.
+    doctor_config_path: str = ""
+
     log_level: str = "INFO"
 
 

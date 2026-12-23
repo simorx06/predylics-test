@@ -21,6 +21,8 @@ os.environ.setdefault("WHATSAPP_ACCESS_TOKEN", "test-access-token")
 os.environ.setdefault("WHATSAPP_GRAPH_VERSION", "v21.0")
 os.environ.setdefault("CONFIG_DIR", "config")
 os.environ.setdefault("RECEIVED_DIR", _RECEIVED_DIR)
+# Tests always use the committed placeholder numbers, never config/doctor.local.yaml.
+os.environ.setdefault("DOCTOR_CONFIG_PATH", "config/doctor.yaml")
 
 from collections.abc import Callable  # noqa: E402
 from pathlib import Path  # noqa: E402
@@ -309,6 +311,7 @@ def doctor_config_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     settings = get_settings()
     monkeypatch.setattr(settings, "config_dir", str(config_dir))
     monkeypatch.setattr(settings, "doctor_files_dir", str(files_dir))
+    monkeypatch.setattr(settings, "doctor_config_path", str(config_dir / "doctor.yaml"))
     reset_doctor_config_cache()
     yield config_dir, files_dir
     reset_doctor_config_cache()

@@ -5,6 +5,8 @@ doctor:
   phone_number_id: "1529869786878140"   # the shared test number
   display_name: "Cabinet du Dr Exemple"
 patients:
+  # Placeholder numbers only. The real numbers live in config/doctor.local.yaml
+  # (git-ignored) or in the DOCTOR_CONFIG secret mounted by deploy.sh.
   - id: P01
     phone: "+212600000001"   # E.164
     prescription: ordonnance-P01.pdf

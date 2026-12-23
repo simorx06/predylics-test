@@ -1,4 +1,10 @@
-"""Doctor configuration: patients and prescriptions from ``config/doctor.yaml``.
+"""Doctor configuration: patients and prescriptions from a YAML file.
+
+The file is resolved in this order:
+
+1. ``DOCTOR_CONFIG_PATH`` when set (the secret mounted by ``deploy.sh``),
+2. ``config/doctor.local.yaml`` when it exists (real numbers, git-ignored),
+3. ``config/doctor.yaml`` (committed placeholders).
 
 The file is reloaded at most every 60 seconds so an edit applies without a
 restart. A bad edit at runtime keeps the last good configuration; a bad file at
@@ -60,9 +66,19 @@ def reset_doctor_config_cache() -> None:
     _cached_at = 0.0
 
 
-def _load_raw() -> dict:
+def resolve_config_path() -> Path:
+    """Return the doctor config path: env override, local file, then committed."""
     settings = get_settings()
-    path = Path(settings.config_dir) / "doctor.yaml"
+    if settings.doctor_config_path:
+        return Path(settings.doctor_config_path)
+    local = Path(settings.config_dir) / "doctor.local.yaml"
+    if local.is_file():
+        return local
+    return Path(settings.config_dir) / "doctor.yaml"
+
+
+def _load_raw() -> dict:
+    path = resolve_config_path()
     if not path.is_file():
         raise DoctorConfigError(f"missing doctor config: {path}")
     data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}

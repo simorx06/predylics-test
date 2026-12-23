@@ -53,14 +53,14 @@ def test_config_edit_is_picked_up(doctor_config_dir, monkeypatch) -> None:
     monkeypatch.setattr("app.doctor.config.DOCTOR_CONFIG_TTL_SECONDS", 0.0)
 
     data = yaml.safe_load((config_dir / "doctor.yaml").read_text(encoding="utf-8"))
-    data["patients"][1]["phone"] = "+212600000001"
+    data["patients"][1]["phone"] = "+212600000003"
     _write_config(config_dir, data)
 
     config = load_doctor_config()
-    assert config.by_phone["+212600000001"].id == "P02"
+    assert config.by_phone["+212600000003"].id == "P02"
 
 
 def test_normalise_phone() -> None:
     assert normalise_phone("212600000001") == "+212600000001"
-    assert normalise_phone("+212 662-160-597") == "+212600000001"
+    assert normalise_phone("+212 600-000-001") == "+212600000001"
     assert normalise_phone("") == ""
