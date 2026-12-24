@@ -50,6 +50,12 @@ def parse_incoming(payload: dict[str, Any]) -> list[IncomingMessage]:
                     media_id = str(document.get("id", "")) or None
                     filename = document.get("filename")
                     mime_type = document.get("mime_type")
+                elif msg_type == "audio":
+                    # Voice notes carry the container in mime_type (e.g.
+                    # "audio/ogg; codecs=opus"); the transcription step needs it.
+                    audio = raw.get("audio", {}) or {}
+                    media_id = str(audio.get("id", "")) or None
+                    mime_type = audio.get("mime_type")
                 elif msg_type in _MEDIA_TYPES:
                     media_id = str((raw.get(msg_type, {}) or {}).get("id", "")) or None
 

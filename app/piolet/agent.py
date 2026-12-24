@@ -40,6 +40,7 @@ class AgentState(TypedDict, total=False):
     phone_number_id: str
     text: str
     history: list[dict[str, str]]
+    prefix: str | None
     active_quote: str | None
     understanding: Understanding | None
     resolve: ResolveResult | None
@@ -125,8 +126,15 @@ def _answer(state: AgentState) -> AgentState:
 
 
 def _respond(state: AgentState) -> AgentState:
-    """Send the reply and record it in the audit trail."""
+    """Send the reply and record it in the audit trail.
+
+    ``prefix`` (set for voice notes) is prepended so the reply starts with what
+    was understood, e.g. "J'ai compris : « ... »".
+    """
     reply = state.get("reply") or templates.off_topic()
+    prefix = state.get("prefix")
+    if prefix:
+        reply = f"{prefix}\n\n{reply}"
     try:
         state["client"].send_text(state["phone_number_id"], state["wa_id"], reply)
     except Exception:  # noqa: BLE001 - a failed send must never crash the handler
@@ -204,8 +212,13 @@ def run_agent(
     text: str,
     history: list[dict[str, str]],
     client: WhatsAppClient,
+    prefix: str | None = None,
 ) -> str:
-    """Run the graph for one message and return the reply that was sent."""
+    """Run the graph for one message and return the reply that was sent.
+
+    ``prefix`` is prepended to the reply; voice notes use it so the reply starts
+    with what was understood. It is ``None`` for typed messages.
+    """
     state: AgentState = {
         "session": session,
         "client": client,
@@ -213,6 +226,7 @@ def run_agent(
         "phone_number_id": phone_number_id,
         "text": text,
         "history": history,
+        "prefix": prefix,
     }
     result = _GRAPH.invoke(state)
     return result.get("reply", "")

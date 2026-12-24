@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str = "low"
     llm_timeout_seconds: float = 8.0
 
+    # Voice-note transcription (phase 5). Same OpenAI key as the LLM. The model
+    # is multilingual and is never forced to a language (French, Darija or a mix).
+    transcribe_model: str = "gpt-4o-transcribe"
+    transcribe_timeout_seconds: float = 15.0
+
     database_url: str = "sqlite:///./predylics.db"
 
     config_dir: str = "config"

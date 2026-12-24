@@ -165,3 +165,11 @@ def off_topic() -> str:
 def llm_failed() -> str:
     """Short apology when the understanding step fails or times out."""
     return "Désolé, je n'ai pas réussi à comprendre votre message. Pouvez-vous le reformuler ?"
+
+
+def transcription_failed() -> str:
+    """Short French message when a voice note is empty or cannot be transcribed."""
+    return (
+        "Désolé, je n'ai pas bien compris votre message vocal. "
+        "Pouvez-vous le renvoyer ou l'écrire ?"
+    )

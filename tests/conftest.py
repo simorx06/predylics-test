@@ -134,6 +134,50 @@ def build_document_payload(
     }
 
 
+def build_audio_payload(
+    media_id: str = "MEDIA-AUDIO",
+    mime_type: str = "audio/ogg; codecs=opus",
+    wa_id: str = "+212600000001",
+    message_id: str = "wamid.AUDIO1",
+    phone_number_id: str = "1529869786878140",
+) -> dict:
+    """Build a WhatsApp webhook payload carrying a single voice note."""
+    return {
+        "object": "whatsapp_business_account",
+        "entry": [
+            {
+                "id": "WABA_ID",
+                "changes": [
+                    {
+                        "field": "messages",
+                        "value": {
+                            "messaging_product": "whatsapp",
+                            "metadata": {
+                                "display_phone_number": "15556329659",
+                                "phone_number_id": phone_number_id,
+                            },
+                            "messages": [
+                                {
+                                    "from": wa_id,
+                                    "id": message_id,
+                                    "timestamp": "1700000000",
+                                    "type": "audio",
+                                    "audio": {
+                                        "id": media_id,
+                                        "mime_type": mime_type,
+                                        "voice": True,
+                                        "sha256": "0" * 64,
+                                    },
+                                }
+                            ],
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+
 def build_signature_header(body: bytes, secret: str = TEST_SECRET) -> dict[str, str]:
     """Build the X-Hub-Signature-256 header for a raw request body."""
     digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
@@ -236,6 +280,11 @@ def document_payload() -> Callable[..., dict]:
 
 
 @pytest.fixture
+def audio_payload() -> Callable[..., dict]:
+    return build_audio_payload
+
+
+@pytest.fixture
 def sig_header() -> Callable[..., dict[str, str]]:
     return build_signature_header
 
@@ -327,6 +376,56 @@ def fake_whatsapp_media(monkeypatch: pytest.MonkeyPatch) -> dict:
     monkeypatch.setattr(WhatsAppClient, "download_media", fake_download_media)
     monkeypatch.setattr(WhatsAppClient, "send_document", fake_send_document)
     return state
+
+
+@pytest.fixture
+def fake_media_download(monkeypatch: pytest.MonkeyPatch) -> dict:
+    """Serve media downloads from a dict; ``fail`` forces a download error."""
+    state: dict = {"downloads": {}, "fail": False}
+
+    def fake_download_media(self: WhatsAppClient, media_id: str) -> bytes:
+        if state["fail"]:
+            raise RuntimeError("media download failed")
+        return state["downloads"][media_id]
+
+    monkeypatch.setattr(WhatsAppClient, "download_media", fake_download_media)
+    return state
+
+
+class FakeTranscription:
+    """Scripted stand-in for the transcription step (no OpenAI call).
+
+    Push strings (or exceptions) onto ``queue``; each call pops the next one.
+    ``calls`` records the arguments of every call so tests can assert what was
+    passed (the audio bytes and the mime type).
+    """
+
+    def __init__(self) -> None:
+        self.queue: list[object] = []
+        self.calls: list[dict] = []
+
+    def push(self, *items: object) -> FakeTranscription:
+        self.queue.extend(items)
+        return self
+
+    def __call__(self, audio_bytes, mime_type=None):
+        self.calls.append({"audio_bytes": audio_bytes, "mime_type": mime_type})
+        if not self.queue:
+            raise AssertionError("fake_transcription has no scripted response")
+        item = self.queue.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+@pytest.fixture
+def fake_transcription(monkeypatch: pytest.MonkeyPatch) -> FakeTranscription:
+    """Replace the transcription step with a scripted queue."""
+    from app.piolet import transcription
+
+    fake = FakeTranscription()
+    monkeypatch.setattr(transcription, "transcribe", fake)
+    return fake
 
 
 @pytest.fixture
