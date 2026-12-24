@@ -28,6 +28,8 @@ def test_loads_three_products():
         ("compacte", "MINI"),
         ("STD", "STD"),
         ("hydrofuge grand format", "HYD"),
+        ("placate standard", "STD"),
+        ("placa hydrofuge grand format", "HYD"),
     ],
 )
 def test_matches_specific_products(hint, expected):
@@ -47,6 +49,13 @@ def test_hydrofuge_alone_is_ambiguous():
 def test_des_plaques_is_ambiguous_all():
     catalog = load_catalog(force=True)
     match = match_product("des plaques", catalog)
+    assert match.status == "ambiguous"
+    assert {product.ref for product in match.candidates} == {"STD", "HYD", "MINI"}
+
+
+def test_bghit_placate_is_ambiguous_all():
+    catalog = load_catalog(force=True)
+    match = match_product("bghit placate", catalog)
     assert match.status == "ambiguous"
     assert {product.ref for product in match.candidates} == {"STD", "HYD", "MINI"}
 

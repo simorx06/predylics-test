@@ -22,10 +22,15 @@ from app.config import get_settings
 logger = logging.getLogger(__name__)
 
 # Short vocabulary prompt: biases the model towards the words this flow expects
-# (products, units, quote actions) without forcing a language.
+# (products, units, quote actions) in French or Moroccan Darija, without forcing
+# a language.
 VOCABULARY_PROMPT = (
-    "plaque, plaques, placo, standard, hydrofuge, grand format, compacte, "
-    "mètres carrés, m², devis, je valide, annuler"
+    "Commande de plaques de plâtre au Maroc, en français ou en darija. "
+    "Mots fréquents : bghit, dyal, jouj, tlata, rb3a, khamsa, sta, sb3a, "
+    "tmenya, ts3ud, 3achra, zid, bdel, safi, lghi, kanvalidi, metre carré, "
+    "m², plaque, plaques, placa, placate, placo, standard, hydrofuge, "
+    "grand format, compacte, devis, je valide, annuler. "
+    "Exemple : bghit sb3a metre carré dyal placate standard."
 )
 
 # WhatsApp voice notes are ogg/opus; the API accepts them natively.

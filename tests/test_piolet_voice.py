@@ -260,6 +260,10 @@ def test_transcribe_uses_model_prompt_and_ogg(monkeypatch):
     assert transcriptions.kwargs is not None
     assert transcriptions.kwargs["model"] == "gpt-4o-transcribe"
     assert transcriptions.kwargs["prompt"] == transcription.VOCABULARY_PROMPT
+    # The prompt primes both French and Moroccan Darija vocabulary.
+    assert "darija" in transcription.VOCABULARY_PROMPT
+    assert "bghit" in transcription.VOCABULARY_PROMPT
+    assert "placate" in transcription.VOCABULARY_PROMPT
     assert "language" not in transcriptions.kwargs
     filename, data, content_type = transcriptions.kwargs["file"]
     assert filename == "voice.ogg"
