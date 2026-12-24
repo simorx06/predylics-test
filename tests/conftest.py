@@ -19,6 +19,7 @@ os.environ.setdefault("WHATSAPP_APP_SECRET", "test-app-secret")
 os.environ.setdefault("WHATSAPP_VERIFY_TOKEN", "test-verify-token")
 os.environ.setdefault("WHATSAPP_ACCESS_TOKEN", "test-access-token")
 os.environ.setdefault("WHATSAPP_GRAPH_VERSION", "v21.0")
+os.environ.setdefault("ADMIN_TOKEN", "test-admin-token")
 os.environ.setdefault("CONFIG_DIR", "config")
 os.environ.setdefault("RECEIVED_DIR", _RECEIVED_DIR)
 # Tests always use the committed placeholder numbers, never config/doctor.local.yaml.
@@ -49,6 +50,7 @@ from app.whatsapp.client import WhatsAppClient  # noqa: E402
 
 TEST_SECRET = os.environ["WHATSAPP_APP_SECRET"]
 TEST_VERIFY_TOKEN = os.environ["WHATSAPP_VERIFY_TOKEN"]
+TEST_ADMIN_TOKEN = os.environ["ADMIN_TOKEN"]
 DOCTOR_FILES_DIR = Path("data/doctor")
 
 

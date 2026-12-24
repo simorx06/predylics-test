@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     whatsapp_verify_token: str = ""
     whatsapp_graph_version: str = "v21.0"
 
+    # Bearer token protecting the demo-reset endpoint. A Secret Manager value on
+    # Cloud Run. When empty the endpoint is disabled (always 401).
+    admin_token: str = ""
+
     # LLM used only to understand language (never to compute prices or stock).
     # The key is a Secret Manager value on Cloud Run; the model name is an env
     # var so it can be switched without a code change.

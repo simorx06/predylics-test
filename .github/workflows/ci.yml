@@ -1,11 +1,17 @@
 name: CI
 
+# Triggers: pull requests to main, pushes to main, and manual runs.
 on:
-  push:
   pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+  workflow_dispatch:
 
+# Any failed job stops everything that depends on it (needs:).
 jobs:
-  test:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,5 +29,113 @@ jobs:
       - name: Ruff format check
         run: ruff format --check .
 
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # SQLite + mocked LLM/WhatsApp clients: no secrets needed.
       - name: Pytest
         run: pytest -q
+
+  terraform:
+    name: Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive infra
+
+      - name: Terraform init
+        run: terraform -chdir=infra init -backend=false
+
+      - name: Terraform validate
+        run: terraform -chdir=infra validate
+
+  build:
+    name: Build image
+    needs: [lint, test, terraform]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # Workload Identity Federation: no JSON key. The provider and the deployer
+      # service account are GitHub secrets (referenced here, created by hand).
+      # The push path is part of the proposed deploy step, so it only runs when
+      # DEPLOY_ENABLED is true; this keeps CI green on a repo without WIF set up.
+      - name: Authenticate to Google Cloud
+        if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - name: Configure Docker for Artifact Registry
+        if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+        run: gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build image
+        run: docker build -t "predylics:${{ github.sha }}" .
+
+      - name: Tag and push image
+        if: github.event_name == 'push' && vars.DEPLOY_ENABLED == 'true'
+        run: |
+          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/predylics/predylics:${{ github.sha }}"
+          docker tag "predylics:${{ github.sha }}" "$IMAGE"
+          docker push "$IMAGE"
+
+  deploy:
+    name: Deploy to Cloud Run
+    needs: build
+    # Only on a push to main/master and only when the repo variable is set.
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') &&
+      vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Deploy the new image
+        run: |
+          IMAGE="${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/predylics/predylics:${{ github.sha }}"
+          gcloud run deploy "${{ vars.SERVICE_NAME }}" \
+            --image "$IMAGE" \
+            --region "${{ vars.GCP_REGION }}" \
+            --platform managed
+
+      # A failed smoke test fails the run; roll back to the previous revision
+      # with `gcloud run services update-traffic` (see the README).
+      - name: Smoke test
+        run: |
+          SERVICE_URL=$(gcloud run services describe "${{ vars.SERVICE_NAME }}" \
+            --region "${{ vars.GCP_REGION }}" --format 'value(status.url)')
+          curl -f "$SERVICE_URL/health"

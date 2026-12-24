@@ -9,14 +9,16 @@ Design goals for phase 1:
 
 from __future__ import annotations
 
+import hmac
 import json
 import logging
 from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import BackgroundTasks, FastAPI, Request, Response, status
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
+from app.admin import reset_demo_data
 from app.config import get_flow_for_phone_number_id, get_settings
 from app.core.db import Base, get_engine, get_sessionmaker
 from app.core.dedupe import mark_processed
@@ -164,6 +166,49 @@ def health() -> dict[str, str]:
 def privacy() -> str:
     """Public privacy policy page (French, user-facing)."""
     return PRIVACY_HTML
+
+
+def _extract_bearer_token(header: str | None) -> str | None:
+    """Return the token from an ``Authorization: Bearer <token>`` header."""
+    if not header:
+        return None
+    scheme, _, token = header.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return None
+    return token
+
+
+def _admin_authorised(provided: str | None, expected: str) -> bool:
+    """Constant-time check of the admin bearer token.
+
+    The endpoint is disabled (always unauthorised) when ``ADMIN_TOKEN`` is empty.
+    """
+    if not expected or provided is None:
+        return False
+    return hmac.compare_digest(provided, expected)
+
+
+@app.post("/admin/demo-reset")
+def demo_reset(request: Request) -> Response:
+    """Reset the demo state: stock from the catalogue + clear the demo tables.
+
+    Protected by a bearer token (``ADMIN_TOKEN``). Returns 401 without a valid
+    token, and is disabled when ``ADMIN_TOKEN`` is empty.
+    """
+    settings = get_settings()
+    provided = _extract_bearer_token(request.headers.get("Authorization"))
+    if not _admin_authorised(provided, settings.admin_token):
+        logger.warning("rejected demo-reset request (missing or invalid admin token)")
+        return JSONResponse({"detail": "unauthorized"}, status_code=status.HTTP_401_UNAUTHORIZED)
+
+    session = get_sessionmaker()()
+    try:
+        deleted = reset_demo_data(session)
+    finally:
+        session.close()
+
+    logger.info("demo reset done: %s", deleted)
+    return JSONResponse({"status": "ok", "deleted": deleted})
 
 
 @app.get("/webhook")
