@@ -28,6 +28,14 @@ class Settings(BaseSettings):
     whatsapp_verify_token: str = ""
     whatsapp_graph_version: str = "v21.0"
 
+    # LLM used only to understand language (never to compute prices or stock).
+    # The key is a Secret Manager value on Cloud Run; the model name is an env
+    # var so it can be switched without a code change.
+    openai_api_key: str = ""
+    llm_model: str = "gpt-5.4-mini"
+    llm_reasoning_effort: str = "low"
+    llm_timeout_seconds: float = 8.0
+
     database_url: str = "sqlite:///./predylics.db"
 
     config_dir: str = "config"

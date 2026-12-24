@@ -253,6 +253,48 @@ def fake_whatsapp(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, str]]:
     return sent
 
 
+class FakeLLM:
+    """Scripted stand-in for the understanding step (no OpenAI call).
+
+    Push ``Understanding`` objects (or exceptions) onto ``queue``; each call pops
+    the next one. ``calls`` records the arguments of every call so tests can
+    assert the context (history and active quote) that was passed.
+    """
+
+    def __init__(self) -> None:
+        self.queue: list[object] = []
+        self.calls: list[dict] = []
+
+    def push(self, *items: object) -> FakeLLM:
+        self.queue.extend(items)
+        return self
+
+    def __call__(self, text, history=None, active_quote=None):
+        self.calls.append(
+            {
+                "text": text,
+                "history": list(history or []),
+                "active_quote": active_quote,
+            }
+        )
+        if not self.queue:
+            raise AssertionError(f"fake_llm has no scripted response for {text!r}")
+        item = self.queue.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+
+@pytest.fixture
+def fake_llm(monkeypatch: pytest.MonkeyPatch) -> FakeLLM:
+    """Replace the LLM understanding step with a scripted queue."""
+    from app.piolet import llm
+
+    fake = FakeLLM()
+    monkeypatch.setattr(llm, "understand", fake)
+    return fake
+
+
 @pytest.fixture
 def fake_whatsapp_media(monkeypatch: pytest.MonkeyPatch) -> dict:
     """Capture document sends and serve media downloads from a dict."""

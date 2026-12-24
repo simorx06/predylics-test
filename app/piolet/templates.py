@@ -6,7 +6,7 @@ so the templates must never append another "€".
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from app.piolet.catalog import Product
 from app.piolet.pricing import QuoteLine, format_area, format_money
@@ -130,3 +130,38 @@ def already_confirmed(reference: str) -> str:
 
 def understood(text: str) -> str:
     return f"J'ai compris : « {text} »"
+
+
+def catalogue_answer(products: Sequence[Product], stock_by_ref: Mapping[str, int]) -> str:
+    """Catalogue answer built from the products, never from the LLM.
+
+    Lists each product with its surface, unit price and stock status, then invites
+    the customer to order. Prices and stock come from the catalogue and the
+    database, so the LLM can never invent one.
+    """
+    lines = []
+    for product in products:
+        stock = stock_by_ref.get(product.ref, 0)
+        status = "en stock" if stock > 0 else "en rupture de stock"
+        lines.append(
+            f"{product.name} ({product.ref}) : {format_area(product.surface_m2)} m², "
+            f"{format_money(product.price_cents)} la plaque, {status}."
+        )
+    body = " ".join(lines)
+    return (
+        f"Voici notre catalogue : {body} "
+        "Dites-moi le produit et la quantité (en m² ou en plaques) et je vous prépare un devis."
+    )
+
+
+def off_topic() -> str:
+    """Short polite redirect for off-topic messages."""
+    return (
+        "Je suis l'assistant de commande PIOLET et je peux préparer un devis de plaques "
+        "de plâtre. Dites-moi par exemple « 7 m² de standard »."
+    )
+
+
+def llm_failed() -> str:
+    """Short apology when the understanding step fails or times out."""
+    return "Désolé, je n'ai pas réussi à comprendre votre message. Pouvez-vous le reformuler ?"

@@ -5,11 +5,18 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 
+import pytest
 import yaml
 from fastapi.testclient import TestClient
 
 from app.core.db import get_sessionmaker
 from app.core.models import Dispatch
+
+
+@pytest.fixture(autouse=True)
+def _doctor_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Force the doctor flow regardless of the current channels.yaml value."""
+    monkeypatch.setattr("app.main.get_flow_for_phone_number_id", lambda _: "doctor")
 
 
 def _post(client: TestClient, payload: dict, sig_header: Callable[..., dict]) -> object:
