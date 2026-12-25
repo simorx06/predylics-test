@@ -51,6 +51,7 @@ flowchart LR
   understand --> validate
   understand --> cancel
   understand --> answer
+  understand -->|échec LLM| respond
   resolve --> clarify
   resolve --> quote
   clarify --> respond
@@ -63,10 +64,25 @@ flowchart LR
 **Choix de conception**
 
 1. **Le LLM ne fait que comprendre.** Sortie structurée (intention, produits, quantités, unité) ; prix, quantités, stock, numéros de devis et envois sont du Python couvert par des tests. Le LLM n'écrit jamais un prix.
-2. **Aucun LLM dans le flux médical.** C'est un flux à zéro erreur : des règles déterministes, faciles à tester et à auditer.
+2. **Aucun LLM dans le flux médical.** C'est un flux à zéro erreur : des règles déterministes, réponse uniquement à l'expéditeur, contrôle de l'identifiant patient dans le PDF, aucun envoi si incohérence.
 3. **Idempotence de bout en bout.** Clé unique sur l'id de message Meta, clé unique sur le dispatch (patient, empreinte de l'ordonnance) et réservation de stock atomique (`UPDATE ... WHERE stock >= :q`) : rien n'est envoyé deux fois ni réservé deux fois.
-4. **Français et Darija.** Les notes vocales sont transcrites sans forcer de langue, avec un court vocabulaire d'amorçage ; la réponse reste en français et commence par ce qui a été compris.
+4. **Français et Darija.** Darija comprise à l'écrit (alphabet arabe et latin) et en note vocale, transcrite sans forcer de langue avec un court vocabulaire d'amorçage ; la réponse reste en français et commence par ce qui a été compris.
 5. **Secrets hors du dépôt.** Jetons WhatsApp, clé LLM et URL de base viennent de Secret Manager ; les numéros de patients vivent dans un secret (`DOCTOR_CONFIG`), pas dans le code.
+
+**Tests**
+
+121 tests (`pytest -q`, LLM et WhatsApp simulés) couvrent les scénarios du test :
+
+- Parcours exact devis 1 → devis 2 → validation : `tests/test_piolet_journey.py`, `tests/test_piolet_agent_journey.py`
+- Changement d'avis (devis 3 remplace devis 2) : `tests/test_piolet_quotes.py`
+- Devis périmé refusé : `tests/test_piolet_orders.py`, `tests/test_piolet_agent_journey.py`
+- Stock insuffisant et alternative offerte : `tests/test_piolet_journey.py`, `tests/test_piolet_orders.py`
+- Double validation → une seule commande : `tests/test_piolet_orders.py`, `tests/test_piolet_agent_journey.py`
+- Notes vocales (FR et Darija, échec de transcription) : `tests/test_piolet_voice.py`
+- P01 reçoit son ordonnance : `tests/test_doctor_flow.py`
+- Renvoi → « déjà envoyée », rien de renvoyé : `tests/test_doctor_flow.py`
+- PDF d'un autre patient refusé : `tests/test_doctor_flow.py`
+- Numéro inconnu → rien envoyé : `tests/test_doctor_flow.py`
 
 ## Statut des commandes
 
@@ -80,7 +96,7 @@ flowchart LR
 | `bash deploy.sh` | Testé | Déploiement Cloud Run réel |
 | `curl $URL/health` | Testé | Sonde Cloud Run et smoke test CI |
 | `curl -X POST $URL/admin/demo-reset` (bearer) | Testé | Remise à zéro de la démo |
-| `python -m app.piolet.reset_stock` | Testé | Réinitialise le stock depuis le catalogue |
+| `python -m app.piolet.reset_stock` | Proposé | Non exécuté contre la base de production |
 | `gcloud secrets ...` / `gcloud sql ...` | Testé | Création des secrets et de l'instance SQL |
 | `uvicorn app.main:app` | Testé | Lancement local |
 | `terraform apply` | Proposé | HCL représentatif, non appliqué |
@@ -106,12 +122,15 @@ pointer l'URL du webhook Meta sur `.../webhook`, abonné à `messages`.
 ## Configurer
 
 - **Changer le flux du numéro** : modifier `flow` dans [`config/channels.yaml`](config/channels.yaml)
-  (`piolet` ou `doctor`). Rechargé toutes les 60 s, sans redémarrage.
+  (`piolet` ou `doctor`). En local, rechargé toutes les 60 s sans redémarrage ; sur Cloud Run le
+  fichier est dans l'image, donc `bash deploy.sh` est nécessaire.
 - **Catalogue PIOLET** : éditer [`config/piolet_catalog.yaml`](config/piolet_catalog.yaml)
-  (prix en centimes, surfaces, stock initial, synonymes).
-- **Patients et ordonnances** : éditer [`config/doctor.yaml`](config/doctor.yaml) en local, ou le
-  secret `DOCTOR_CONFIG` sur Cloud Run. Déposer les PDF dans `data/doctor/` (un bucket GCS en
-  cloud). Un numéro dupliqué ou un PDF manquant empêche le démarrage.
+  (prix en centimes, surfaces, stock initial, synonymes). Comme pour `channels.yaml`, un
+  redéploiement (`bash deploy.sh`) est nécessaire sur Cloud Run.
+- **Patients et ordonnances** : éditer [`config/doctor.yaml`](config/doctor.yaml) en local. Sur
+  Cloud Run, ajouter une nouvelle version du secret `DOCTOR_CONFIG` puis `bash deploy.sh`. Les PDF
+  sont intégrés à l'image depuis `data/doctor/` (redéployer pour les changer). Un numéro dupliqué
+  ou un PDF manquant empêche le démarrage.
 - **Réinitialiser la démo** : `python -m app.piolet.reset_stock` ou
   `curl -X POST -H "Authorization: Bearer $ADMIN_TOKEN" $URL/admin/demo-reset`.
 
@@ -131,7 +150,7 @@ pointer l'URL du webhook Meta sur `.../webhook`, abonné à `messages`.
 
 - **Un seul numéro de test** partagé par les deux flux : on bascule via `channels.yaml`.
 - **Destinataires pré-enregistrés** : le numéro de test Meta ne livre qu'aux téléphones ajoutés.
-- **Page d'administration médecin** : prévue (phase 7) mais non construite ; aujourd'hui le
+- **Page d'administration médecin** : prévue mais non construite ; aujourd'hui le
   médecin édite la config ou le secret.
 - **Dans un vrai cabinet**, le médecin relirait le résultat avant l'envoi de l'ordonnance.
 - **Fichiers** : les PDF iraient dans un bucket GCS, et les migrations seraient gérées
