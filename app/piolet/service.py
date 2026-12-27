@@ -1,8 +1,8 @@
 """Tool-facing facade for the PIOLET flow.
 
-These are the clean functions the phase 4 agent calls as tools. They take
-structured input (what the LLM understood) and return a structured result plus
-the exact French message to send. No LLM, no WhatsApp here.
+These are the clean functions the agent calls as tools. They take structured input
+(what the LLM understood) and return a structured result plus the exact French
+message to send. No LLM, no WhatsApp here.
 """
 
 from __future__ import annotations

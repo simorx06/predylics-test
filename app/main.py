@@ -1,10 +1,10 @@
 """FastAPI entrypoint: WhatsApp webhook (GET verify + POST receive) and health.
 
-Design goals for phase 1:
-- answer the verification GET (hub.mode / hub.verify_token / hub.challenge)
-- verify X-Hub-Signature-256 on every POST and reject bad signatures
-- return 200 fast, then process the message in a background task
-- dedupe on the WhatsApp message id before dispatching to a flow
+It:
+- answers the verification GET (hub.mode / hub.verify_token / hub.challenge)
+- verifies X-Hub-Signature-256 on every POST and rejects bad signatures
+- returns 200 fast, then processes the message in a background task
+- dedupes on the WhatsApp message id before dispatching to a flow
 """
 
 from __future__ import annotations

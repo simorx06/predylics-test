@@ -1,8 +1,6 @@
 """WhatsApp Cloud API client.
 
-Phase 1 implements ``send_text`` for real. ``download_media`` and
-``send_document`` are declared here for later phases (5 and 2) so the interface
-is stable; they raise ``NotImplementedError`` until then.
+``send_text``, ``send_document`` and ``download_media`` are all implemented here.
 """
 
 from __future__ import annotations

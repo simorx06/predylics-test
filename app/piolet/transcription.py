@@ -1,4 +1,4 @@
-"""The only module that calls the OpenAI transcription API (phase 5).
+"""The only module that calls the OpenAI transcription API.
 
 It performs one job: turn a WhatsApp voice note into text. It never forces a
 language, because site managers speak French, Darija or a mix. A short vocabulary

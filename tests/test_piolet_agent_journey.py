@@ -1,8 +1,8 @@
 """End-to-end tests of the exact journey and the Exercise 1 acceptance cases.
 
 The LLM is mocked (``fake_llm``) and the WhatsApp client is mocked
-(``fake_whatsapp``). Everything else (the graph, the phase 3 service, the
-database) is real, driven through the webhook.
+(``fake_whatsapp``). Everything else (the graph, the service, the database) is
+real, driven through the webhook.
 """
 
 from __future__ import annotations

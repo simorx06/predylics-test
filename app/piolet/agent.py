@@ -1,4 +1,4 @@
-"""The LangGraph agent for the PIOLET flow (phase 4: text only).
+"""The LangGraph agent for the PIOLET flow.
 
 The graph turns one inbound text message into one reply:
 
@@ -6,9 +6,9 @@ The graph turns one inbound text message into one reply:
                              | validate | cancel | answer) -> respond
 
 The LLM only understands language (``understand``). Every price, quantity, stock
-check, quote number and reply string comes from the phase 3 service and the
-templates. Conversation state lives in Postgres (the ``messages`` and ``quotes``
-tables), so a restart loses nothing.
+check, quote number and reply string comes from the service and the templates.
+Conversation state lives in Postgres (the ``messages`` and ``quotes`` tables), so
+a restart loses nothing.
 """
 
 from __future__ import annotations

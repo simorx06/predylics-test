@@ -3,7 +3,7 @@
 The LLM maps a free-text message (French, Darija in Arabic script or Latin
 letters, mixed with French product words) to an intent, a list of items and an
 optional quote number. It never returns prices, board counts or quote text: the
-phase 3 service computes all of that in plain Python.
+service computes all of that in plain Python.
 """
 
 from __future__ import annotations

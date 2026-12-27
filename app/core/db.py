@@ -1,7 +1,7 @@
 """SQLAlchemy engine and session factory.
 
-Phase 1 uses SQLite everywhere (local and Cloud Run /tmp). Phase 2 switches to
-Postgres by changing DATABASE_URL only.
+Production runs on Postgres (Cloud SQL); SQLite is used only for tests and local
+development. Switching is a matter of changing DATABASE_URL.
 """
 
 from __future__ import annotations

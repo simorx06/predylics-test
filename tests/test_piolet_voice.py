@@ -1,9 +1,9 @@
-"""Phase 5 tests: voice notes for the PIOLET flow.
+"""Voice-note tests for the PIOLET flow.
 
 The transcription step is mocked (``fake_transcription``), the media download is
 mocked (``fake_media_download``), the LLM is mocked (``fake_llm``) and the WhatsApp
-client is mocked (``fake_whatsapp``). Everything else (the graph, the phase 3
-service, the database) is real, driven through the webhook.
+client is mocked (``fake_whatsapp``). Everything else (the graph, the service, the
+database) is real, driven through the webhook.
 """
 
 from __future__ import annotations

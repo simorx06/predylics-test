@@ -1,7 +1,7 @@
 """Unit tests for the PIOLET agent graph, with the LLM mocked.
 
 Each test scripts the understanding step (``fake_llm``) and asserts the reply
-comes from the phase 3 templates, never from the LLM.
+comes from the templates, never from the LLM.
 """
 
 from __future__ import annotations

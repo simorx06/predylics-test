@@ -1,7 +1,7 @@
-"""End-to-end webhook tests for phase 1: ping -> pong, once.
+"""End-to-end webhook tests: ping -> pong, once.
 
-Phase 4 wires the agent into the same handler, so a non-ping text now gets an
-agent reply (with the LLM mocked).
+The agent is wired into the same handler, so a non-ping text gets an agent reply
+(with the LLM mocked).
 """
 
 from __future__ import annotations

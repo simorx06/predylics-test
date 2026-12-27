@@ -1,12 +1,12 @@
 """Exercise 1 (PIOLET) flow: the LangGraph agent wired to WhatsApp text and voice.
 
-Phase 4 handles text; phase 5 adds voice notes. A voice note is downloaded, then
-transcribed with OpenAI (no forced language), and the transcript is passed to the
-same agent exactly like a typed message. The reply starts with what was understood
-("J'ai compris : « ... »"). The handler records both directions in the ``messages``
-table (the transcript goes in the ``transcript`` column) so the next turn has the
-bot's last reply as context. A failure anywhere is logged and answered with a short
-apology; the handler never crashes the background task.
+A voice note is downloaded, then transcribed with OpenAI (no forced language), and
+the transcript is passed to the same agent exactly like a typed message. The reply
+starts with what was understood ("J'ai compris : « ... »"). The handler records both
+directions in the ``messages`` table (the transcript goes in the ``transcript``
+column) so the next turn has the bot's last reply as context. A failure anywhere is
+logged and answered with a short apology; the handler never crashes the background
+task.
 """
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ def handle_message(message: IncomingMessage, client: WhatsAppClient) -> None:
         return
 
     if message.type != "text" or not text:
-        # Non-text, non-audio media is ignored, as in phase 4.
+        # Non-text, non-audio media is ignored.
         logger.info("piolet ignoring non-text message of type %r", message.type)
         return
 
