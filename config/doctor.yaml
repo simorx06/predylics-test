@@ -1,6 +1,6 @@
-# Doctor relay configuration. The doctor edits this file and drops PDFs in
-# DOCTOR_FILES_DIR (data/doctor locally, a GCS bucket in the cloud).
-# No code change and no redeploy are needed for a config edit.
+# Doctor relay configuration (patients, phone numbers, prescriptions).
+# Locally: edit this file; PDFs live in data/doctor/. On Cloud Run: add a new
+# version of the DOCTOR_CONFIG secret, then redeploy (see README).
 doctor:
   phone_number_id: "1529869786878140"   # the shared test number
   display_name: "Cabinet du Dr Exemple"

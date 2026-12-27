@@ -6,10 +6,7 @@ Un seul service **FastAPI** reçoit les webhooks **WhatsApp Cloud API** et sert 
 
 ## Démo
 
-Deux enregistrements d'écran (visibles par lien, sans connexion) :
-
-- **Exercice 1 — PIOLET** : [à compléter : lien vidéo]
-- **Exercice 2 — Médecin** : [à compléter : lien vidéo]
+Vidéo de démonstration (les deux exercices, visible par lien sans connexion) : [Loom](https://www.loom.com/share/ae943555174f461aadbf36fc91c88aab)
 
 **Numéro de test : [+1 555 632 9659](https://wa.me/15556329659)** — numéro de test Meta, qui ne livre qu'aux téléphones pré-enregistrés. **Envoyez-moi votre numéro et je l'ajoute pour tester en direct.**
 

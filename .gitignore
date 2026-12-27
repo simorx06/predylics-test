@@ -3,10 +3,6 @@
 .env.*
 !.env.example
 
-# Private notes and local config (never published)
-SPEC.md
-.roo/
-.rooignore
 *.local.yaml
 
 # Python
